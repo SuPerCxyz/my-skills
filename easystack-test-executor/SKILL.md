@@ -55,6 +55,9 @@ Autocompact、模型切换或中断后, 只读取 `<RESULT_ROOT>/resume.md`, 再
 `python3 scripts/checkpoint.py next`; 不从对话恢复进度。`allowed_action`、`bound_argv`、gate reason
 和 artifact 均以 contract/event ledger 为准。
 
+独立用例 Markdown 有可用截图时, 按 [reporting.md](references/reporting.md) 嵌入原图。
+图注和图片各占一段, 交付前核对图片在预览中可见且与正文左边缘对齐。
+
 ## Quick Reference 快速参考
 
 | 需要做什么 | 阅读 |
@@ -68,7 +71,7 @@ Autocompact、模型切换或中断后, 只读取 `<RESULT_ROOT>/resume.md`, 再
 | Plan 标准化 | [case-normalization.md](references/case-normalization.md) |
 | V3 状态机和恢复 | [execution-lifecycle.md](references/execution-lifecycle.md), [resumable-execution.md](references/resumable-execution.md) |
 | Worker logs 和证据 | [log-evidence.md](references/log-evidence.md) |
-| 结果语义和严格 Markdown | [reporting.md](references/reporting.md), [report-format.md](references/report-format.md) |
+| 结果语义、独立记录的截图排版和严格 Markdown | [reporting.md](references/reporting.md), [report-format.md](references/report-format.md) |
 | V3 plan、profile 和报告示例 | [test-case.example.yaml](examples/test-case.example.yaml), [environment-profile.example.yaml](examples/environment-profile.example.yaml), [result-template.md](examples/result-template.md) |
 | Model eval 定义和重复运行校验 | [evals/README.md](evals/README.md), [validate-evals.py](scripts/validate-evals.py) |
 

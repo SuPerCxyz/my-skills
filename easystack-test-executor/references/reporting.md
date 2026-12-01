@@ -131,6 +131,20 @@ FAILED。任一 PENDING/FAILED 使 `cleanup_status=PARTIAL`; 全部保留则为 
 证据文件为 `0600`。环境 profile 独立保存在
 `/tmp/easystack-test-executor-profiles`, 不打包到 skill。
 
+独立用例 Markdown 有可用截图时, 在对应步骤或证据章节下嵌入原图。图注单独成段,
+留一空行后从行首写图片块。`src` 使用相对于当前 Markdown 文件所在目录的路径。
+所有图片与正文左边缘对齐, 显示宽度统一为 960 px, 窄窗口下等比缩小。交付前在
+Markdown 预览中逐张确认图片能加载且左边缘对齐。
+
+```markdown
+**图 1-1 云硬盘创建完成**
+
+<p align="left">
+  <img src="./screenshots/01.01-volume-available.png" alt="云硬盘创建完成"
+       width="960" style="display: block; margin: 0; max-width: 100%; height: auto;">
+</p>
+```
+
 ## Deterministic Output 确定性输出
 
 严格格式、标题、索引、字段顺序和示例由
