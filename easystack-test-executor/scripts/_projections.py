@@ -42,7 +42,7 @@ def event_views(
     return commands, list(resources.values())
 
 
-def sync_event_views(root: Path) -> None:
+def sync_event_views(root: Path, case_ids: list[str]) -> None:
     commands, resources = event_views(load_events(root / "events.jsonl"))
     artifacts = [
         artifact
@@ -54,9 +54,6 @@ def sync_event_views(root: Path) -> None:
         root / "artifact-manifest.jsonl",
         "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in artifacts),
     )
-    case_ids = {
-        path.name for path in (root / "cases").iterdir() if path.is_dir()
-    }
     for case_id in case_ids:
         records = commands.get(case_id, [])
         content = "".join(
@@ -70,7 +67,7 @@ def sync_event_views(root: Path) -> None:
     atomic_json(root / "resources-all.json", resources)
 
 
-def projection_errors(root: Path) -> list[str]:
+def projection_errors(root: Path, case_ids: list[str]) -> list[str]:
     errors: list[str] = []
     commands, resources = event_views(load_events(root / "events.jsonl"))
     expected_artifacts = [
@@ -81,20 +78,19 @@ def projection_errors(root: Path) -> list[str]:
     ]
     if load_jsonl(root / "artifact-manifest.jsonl") != expected_artifacts:
         errors.append("artifact manifest differs from events")
-    for case_id, expected in commands.items():
+    for case_id in case_ids:
         actual = load_jsonl(root / "cases" / case_id / "commands.jsonl")
-        if actual != expected:
+        if actual != commands.get(case_id, []):
             errors.append(f"{case_id}: command projection differs from events")
     actual_resources = json.loads(
         (root / "resources-all.json").read_text(encoding="utf-8")
     )
     if actual_resources != resources:
         errors.append("resource projection differs from events")
-    for case_dir in (root / "cases").iterdir():
-        if not case_dir.is_dir():
-            continue
-        expected = [item for item in resources if item["case_id"] == case_dir.name]
+    for case_id in case_ids:
+        case_dir = root / "cases" / case_id
+        expected = [item for item in resources if item["case_id"] == case_id]
         actual = json.loads((case_dir / "resources.json").read_text(encoding="utf-8"))
         if actual != expected:
-            errors.append(f"{case_dir.name}: resource projection differs from events")
+            errors.append(f"{case_id}: resource projection differs from events")
     return errors

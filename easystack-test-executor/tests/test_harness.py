@@ -10,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from test_publish import PNG, external_case
+
 
 SKILL = Path(__file__).resolve().parents[1]
 SCRIPTS = SKILL / "scripts"
@@ -145,6 +147,8 @@ class HarnessTest(unittest.TestCase):
         }
         self.plan_path = self.base / "plan.json"
         plan_data = plan()
+        if self._testMethodName == "test_unknown_required_check_cannot_be_declared_failed":
+            plan_data["cases"][0]["verification"][0]["evaluator"] = {"type": "manual"}
         if self._testMethodName == "test_failed_check_derives_functional_failure":
             plan_data["cases"][0]["actions"][1]["command"][-1] = "error"
         if self._testMethodName == "test_timeout_is_recorded_without_overwriting_output":
@@ -274,7 +278,7 @@ class HarnessTest(unittest.TestCase):
             else:
                 self.advance()
 
-    def finish(self) -> None:
+    def finish(self, *, complete: bool = True) -> None:
         self.complete_until_verdict()
         self.execute(
             "finalize-case.py",
@@ -300,6 +304,8 @@ class HarnessTest(unittest.TestCase):
             "finalize-case.py", "--result-root", str(self.root),
             "--case-id", "CASE-01", "--stage", "result",
         )
+        if not complete:
+            return
         while self.next()["allowed_action"] != "run_complete":
             self.advance()
         self.execute("render-report.py", "--result-root", str(self.root))
@@ -405,6 +411,81 @@ class HarnessTest(unittest.TestCase):
         )
         summary = (self.root / "summary.md").read_text(encoding="utf-8")
         self.assertIn("任务状态为 NOT_RUN", summary)
+
+    def test_invalid_disposition_does_not_freeze_verdict_or_append_event(self) -> None:
+        self.complete_until_verdict()
+        ledger = self.root / "events.jsonl"
+        original = ledger.read_bytes()
+        case_root = self.root / "cases" / "CASE-01"
+        observations = case_root / "observations.json"
+        for disposition in (None, [], "EXECUTED_FAIL", "BLOCKED"):
+            observations.write_text(json.dumps({
+                "checks": [], "execution_disposition": disposition,
+            }))
+            self.execute("finalize-case.py", "--result-root", str(self.root),
+                         "--case-id", "CASE-01", "--stage", "verdict", expected=2)
+            self.assertEqual(original, ledger.read_bytes())
+            self.assertFalse((case_root / "case-verdict.json").exists())
+        observations.write_text(json.dumps({"checks": [], "execution_disposition": "EXECUTED_PASS"}))
+        self.finish()
+        self.execute("validate-run.py", "--result-root", str(self.root))
+
+    def test_unknown_required_check_cannot_be_declared_failed(self) -> None:
+        self.complete_until_verdict()
+        events = self.root / "events.jsonl"
+        original = events.read_bytes()
+        case_root = self.root / "cases" / "CASE-01"
+        observations = case_root / "observations.json"
+        observations.write_text(json.dumps({
+            "checks": [], "execution_disposition": "EXECUTED_FAIL",
+        }))
+        rejected = self.execute(
+            "finalize-case.py", "--result-root", str(self.root),
+            "--case-id", "CASE-01", "--stage", "verdict", expected=2,
+        )
+        self.assertIn("requires a failed required functional check", rejected.stderr)
+        self.assertEqual(original, events.read_bytes())
+        self.assertFalse((case_root / "case-verdict.json").exists())
+        observations.unlink()
+        self.finish()
+        result = json.loads((case_root / "result.json").read_text())
+        self.assertEqual("UNKNOWN", result["checks"][0]["status"])
+        self.assertEqual("FAIL", result["functional_status"])
+        self.assertNotIn("execution_disposition", result)
+        self.execute("validate-run.py", "--result-root", str(self.root))
+
+    def test_export_withholds_partial_v3_and_combines_complete_v3_with_external_evidence(self) -> None:
+        self.finish(complete=False)
+        screenshot = self.root / "cases" / "CASE-01" / "步骤01-页面显示创建完成.png"
+        screenshot.write_bytes(PNG)
+        evidence_file = external_case(self.root)
+        self.next()
+        for name in ("commands.jsonl", "resources.json"):
+            self.assertFalse(evidence_file.with_name(name).exists())
+        (self.root / "run-state.json").unlink()
+        self.execute("render-report.py", "--result-root", str(self.root), "--allow-partial")
+        self.assertIn("### 执行结果\n\n未执行", (screenshot.parent / "result.md").read_text())
+        self.execute("export-publish-manifest.py", "--result-root", str(self.root))
+        path = self.root / "publish" / "manifest.json"
+        data = json.loads(path.read_text())
+        self.assertEqual(["41"], [item["case_id"] for item in data["cases"]])
+        self.assertEqual("FINALIZE_RESULT", data["withheld_cases"][0]["phase"])
+        while self.next()["allowed_action"] != "run_complete":
+            self.advance()
+        self.execute("render-report.py", "--result-root", str(self.root))
+        self.execute("validate-run.py", "--result-root", str(self.root))
+        self.execute("export-publish-manifest.py", "--result-root", str(self.root), "--force")
+        data = json.loads(path.read_text())
+        self.assertEqual("mixed", data["source"]["kind"])
+        self.assertEqual([], data["withheld_cases"])
+        self.assertEqual("EXECUTED_PASS", data["cases"][1]["disposition"])
+        self.assertEqual(["v3"], data["cases"][1]["sources"])
+        self.execute("lint-publish.py", "--manifest", str(path))
+        extra_result = evidence_file.with_name("result.json")
+        extra_result.write_text("{}")
+        result = self.execute("export-publish-manifest.py", "--result-root", str(self.root),
+                              "--force", expected=2)
+        self.assertIn("results outside contract", result.stderr)
 
     def test_preserve_all_skips_cleanup(self) -> None:
         self.finish()

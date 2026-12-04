@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EasyStack Execution Publish Manifest",
+  "description": "本地执行结果到外部测试管理系统的唯一中间产物。",
+  "type": "object",
+  "required": ["schema_version", "generated_local", "source", "cases"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "generated_local": {"type": "string"},
+    "source": {
+      "type": "object",
+      "required": ["kind", "root"],
+      "properties": {
+        "kind": {"enum": ["manual", "v3", "external", "mixed"]},
+        "root": {"type": "string"},
+        "run_id": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "project": {
+      "type": "object",
+      "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+      "additionalProperties": false
+    },
+    "plan": {
+      "type": "object",
+      "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+      "additionalProperties": false
+    },
+    "withheld_cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["case_id", "phase", "reason"],
+        "properties": {
+          "case_id": {"type": "string"},
+          "phase": {"type": "string"},
+          "reason": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["case_id", "title", "disposition", "steps"],
+        "properties": {
+          "case_id": {"type": "string"},
+          "title": {"type": "string"},
+          "status": {
+            "enum": ["通过", "失败", "阻塞", "跳过", "用例问题", "未执行"]
+          },
+          "disposition": {
+            "enum": [
+              "EXECUTED_PASS",
+              "EXECUTED_FAIL",
+              "BLOCKED",
+              "SKIPPED",
+              "CASE_ISSUE",
+              "NOT_EXECUTED"
+            ]
+          },
+          "executor": {"type": "string"},
+          "defect": {"type": "string"},
+          "notes": {"type": "string"},
+          "sources": {
+            "type": "array",
+            "items": {"enum": ["manual", "v3", "external"]},
+            "uniqueItems": true
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["step", "caption", "image"],
+              "properties": {
+                "step": {"type": "integer", "minimum": 1},
+                "caption": {"type": "string", "minLength": 4, "maxLength": 120},
+                "image": {"type": "string"},
+                "source_image": {"type": "string"}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

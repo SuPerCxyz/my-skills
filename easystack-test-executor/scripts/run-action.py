@@ -212,7 +212,7 @@ def run(args: argparse.Namespace) -> int:
             "status": status,
         },
     )
-    sync_event_views(root)
+    sync_event_views(root, contract["case_order"])
     from checkpoint import write_projection
 
     write_projection(root, contract)

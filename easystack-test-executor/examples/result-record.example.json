@@ -9,6 +9,7 @@
   "requirement_summary": "验证使用加密镜像和指定容量能够成功创建 HDD 云硬盘",
   "objective": "验证云硬盘终态、容量和内部 clone 路径符合预期",
   "functional_status": "PASS",
+  "execution_disposition": "EXECUTED_PASS",
   "timing_status": "VALID",
   "evidence_status": "COMPLETE",
   "cleanup_status": "COMPLETE",

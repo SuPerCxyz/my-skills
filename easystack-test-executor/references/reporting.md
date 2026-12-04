@@ -2,12 +2,22 @@
 
 ## Result Model 结果模型
 
-面向用户的 `执行结果` 只允许 `成功` 或 `失败`:
+`functional_status` 只表示功能检查的 PASS/FAIL，不直接决定对外结论。面向用户的
+`执行结果` 由独立的 `execution_disposition` 决定:
 
 ```text
-all required functional checks PASS -> functional_status=PASS -> 成功
-otherwise                           -> functional_status=FAIL -> 失败
+EXECUTED_PASS -> 成功
+EXECUTED_FAIL -> 失败
+BLOCKED       -> 阻塞
+SKIPPED       -> 跳过
+CASE_ISSUE    -> 用例问题
+NOT_EXECUTED  -> 未执行
 ```
+
+未提供 `execution_disposition` 时，按 `functional_status` 推导为
+`EXECUTED_PASS` 或 `EXECUTED_FAIL`，保持既有报告兼容。各结论的准入证据见
+[publish-format.md](publish-format.md)。阻塞允许由同一缺陷推定多条，但必须记录
+缺陷号和推定依据；用例问题不要求执行截图；未执行不得给出通过或失败结论。
 
 模型不得手填 Functional status。`python3 scripts/finalize-case.py` 使用 contract evaluator 和
 Action evidence 自动派生:
@@ -20,6 +30,11 @@ cleanup_status
 diagnostic_status
 execution_quality
 ```
+
+`execution_disposition` 来自用户确认的 observations 或外部证据。V3 在写入 verdict 前
+核对显式已执行结论和功能结果, 非执行结论同时检查 `notes` 或 `defect`。
+缺省时按有效的 `functional_status` 回退。用 `--allow-partial` 生成部分报告时以事件阶段为准,
+单列尚未到 `COMPLETE` 的用例及原因, 其结论不计入已完成功能检查的 PASS/FAIL。
 
 命令 return code 为 0 不能单独证明功能通过。Manual evaluator 只作为无法声明
 declarative evaluator 的 fallback; 缺少 Actual 或 Evidence 时为 UNKNOWN。
@@ -112,6 +127,12 @@ FAILED。任一 PENDING/FAILED 使 `cleanup_status=PARTIAL`; 全部保留则为 
 ├── summary.md
 ├── results.csv
 ├── run.json
+├── publish/
+│   ├── manifest.json
+│   ├── lint.md
+│   ├── reconcile.md
+│   ├── state.json
+│   └── verify.md
 └── cases/<CASE_ID>/
     ├── case.json
     ├── commands.jsonl
@@ -130,6 +151,12 @@ FAILED。任一 PENDING/FAILED 使 `cleanup_status=PARTIAL`; 全部保留则为 
 `RunID` 格式为 `R<YYYYMMDDHHmmss>`, 只用于结果目录和内部关联。目录权限为 `0700`,
 证据文件为 `0600`。环境 profile 独立保存在
 `/tmp/easystack-test-executor-profiles`, 不打包到 skill。
+
+## Publish Package 发布包
+
+对外发布统一走 `publish/`, 格式见 [publish-format.md](publish-format.md), 具体命令见
+[MeterSphere 发布操作](adapters/metersphere.md#8-发布操作)。清单通过 lint 且完成状态对账后,
+按用户本次授权执行。发布包只存结果和证据, 凭据由环境配置提供。
 
 独立用例 Markdown 有可用截图时, 在对应步骤或证据章节下嵌入原图。图注单独成段,
 留一空行后从行首写图片块。`src` 使用相对于当前 Markdown 文件所在目录的路径。

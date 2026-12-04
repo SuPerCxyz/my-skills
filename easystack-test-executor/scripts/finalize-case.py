@@ -17,7 +17,7 @@ from _harness import (
     atomic_json, load_jsonl, local_now, object_digest, read_json, safe_component,
 )
 from _resources import cleanup_quality, load_resources
-from _validation import valid_local_time
+from _validation import disposition_error, valid_local_time
 
 
 OBSERVATION_RESULTS = {"PASS", "FAIL", "UNKNOWN", "NOT_APPLICABLE"}
@@ -296,6 +296,11 @@ def finalize(args: argparse.Namespace) -> None:
         )
         if not isinstance(observations, dict):
             raise ValueError("observations must be a JSON object")
+        observed_checks = observations.get("checks", [])
+        if not isinstance(observed_checks, list) or any(
+            not isinstance(check, dict) for check in observed_checks
+        ):
+            raise ValueError("observations checks must be an array of objects")
         commands = load_jsonl(case_root / "commands.jsonl")
         checks = derive_checks(root, case, commands, observations, case_root)
         timing = derive_timing(root, case, state, commands)
@@ -318,6 +323,15 @@ def finalize(args: argparse.Namespace) -> None:
             "checks": checks,
             "logs": logs,
         }
+        if "execution_disposition" in observations or any(
+            key in observations for key in ("notes", "defect")
+        ):
+            disposition = observations.get("execution_disposition")
+            notes, defect = observations.get("notes", ""), observations.get("defect", "")
+            error = disposition_error(disposition, notes, defect, verdict["functional_status"], checks)
+            if error:
+                raise ValueError(error)
+            verdict.update(execution_disposition=disposition, notes=notes.strip(), defect=defect.strip())
         atomic_json(path, verdict)
         append_event(
             root, contract["timezone"], "CASE_VERDICT_DERIVED", case_id,

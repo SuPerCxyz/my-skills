@@ -32,8 +32,9 @@ anchor 由 Case ID 小写归一化产生, 本次运行内必须唯一。
 
 每个 H3 内容:
 
-1. `执行结果`: 第一行只写成功或失败。Timing 或 required Evidence 异常时下一段写
-   `说明: 步骤时间记录异常; 关键日志未完整保存。`
+1. `执行结果`: 第一行只写 `成功`、`失败`、`阻塞`、`跳过`、`用例问题` 或
+   `未执行` 之一, 取值来自 `execution_disposition` 或有效功能结果。Timing 或 required
+   Evidence 异常时下一段写 `说明`。部分用例列出事件阶段和原因。
 2. `测试目标`: 依次写 `测试需求:`、`场景标识:` 和 `详细目标:`。
 3. `测试步骤`: 按 contract 顺序记录 Step、Attempt、Command ID、操作、Start local、
    End local、Duration ms、Return code 和结果。未执行、skip、失败和重试均不得删除。

@@ -21,6 +21,8 @@ Bare Metal 及跨服务测试计划, 并在 live 环境中统一执行资源操�
 - 步骤时间或关键日志异常时, 在执行结果下附一条简短说明。
 - V3 contract 冻结 profile、impact、authorization、argv、capture 和 checks。
 - Event ledger 自动投影 command/resource, 校验 artifact hash, context 压缩后从磁盘恢复。
+- 六态执行结论、发布清单、上传 lint 和本地/外部状态对账。
+- MeterSphere 计划执行评论、步骤截图、写入恢复与核验。
 
 默认不执行 OpenStack Backup 测试, 除非测试计划明确包含 Backup。
 
@@ -32,6 +34,7 @@ Bare Metal 及跨服务测试计划, 并在 live 环境中统一执行资源操�
 4. 用 `python3 scripts/compile-plan.py --profile ...` 编译 V3 contract。
 5. 只执行 `python3 scripts/checkpoint.py next` 返回的 `launcher_argv`。
 6. 自动派生 verdict/result, 生成报告并通过 validator。
+7. 需要对外发布时, 按 [发布操作](references/adapters/metersphere.md#8-发布操作) 校验目标和证据, 对账、预检并核验已授权的写入。
 
 ## Files 文件说明
 
@@ -53,6 +56,10 @@ Bare Metal 及跨服务测试计划, 并在 live 环境中统一执行资源操�
 | [references/log-evidence.md](references/log-evidence.md) | 日志窗口、多副本采集和关联证据 |
 | [references/reporting.md](references/reporting.md) | 结果状态、输出目录、资源台账和清理 |
 | [references/report-format.md](references/report-format.md) | 中文 Markdown 严格输出格式 |
+| [references/publish-format.md](references/publish-format.md) | 六态结论、发布清单、上传文案和截图规则 |
+| [references/external-evidence-import.md](references/external-evidence-import.md) | 外部 UI/人工执行证据的导入协议 |
+| [references/adapters/metersphere.md](references/adapters/metersphere.md) | MeterSphere 计划执行回填接口事实 |
+| [schemas/publish-manifest.schema.json](schemas/publish-manifest.schema.json) | 发布清单 schema |
 | [examples/environment-profile.example.yaml](examples/environment-profile.example.yaml) | 环境 profile 示例 |
 | [examples/test-case.example.yaml](examples/test-case.example.yaml) | 标准化用例示例 |
 | [examples/result-template.md](examples/result-template.md) | 严格中文 Markdown 报告示例 |
@@ -67,6 +74,10 @@ Bare Metal 及跨服务测试计划, 并在 live 环境中统一执行资源操�
 | [scripts/render-report.py](scripts/render-report.py) | 生成固定中文 Markdown |
 | [scripts/validate-run.py](scripts/validate-run.py) | 校验 contract、events、artifacts 和报告 |
 | [scripts/validate-evals.py](scripts/validate-evals.py) | 校验 model eval 定义和重复输出完整性 |
+| [scripts/export-publish-manifest.py](scripts/export-publish-manifest.py) | 从结果目录生成发布清单 |
+| [scripts/lint-publish.py](scripts/lint-publish.py) | 发布前文案、步骤和图片检查 |
+| [scripts/reconcile-results.py](scripts/reconcile-results.py) | 本地结论与外部状态对账 |
+| [scripts/publish_metersphere.py](scripts/publish_metersphere.py) | MeterSphere 执行评论与截图回填 |
 | [schemas/](schemas/) | Plan、Profile 和 Observation schema |
 | [tests/](tests/) | deterministic harness tests |
 

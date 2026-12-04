@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "generated_local": "2026-12-03T16:00:00+08:00",
+  "source": {
+    "kind": "external",
+    "root": "/data/results/EOS-7.1.1"
+  },
+  "project": {
+    "id": "<PROJECT_ID>",
+    "name": "云存储-块存储"
+  },
+  "plan": {
+    "id": "<PLAN_ID>",
+    "name": "EOS 7.1.1 研发自测"
+  },
+  "cases": [
+    {
+      "case_id": "101664",
+      "title": "直接创建空加密云硬盘",
+      "status": "通过",
+      "disposition": "EXECUTED_PASS",
+      "executor": "tester@example.invalid",
+      "defect": "",
+      "notes": "",
+      "sources": ["external"],
+      "steps": [
+        {
+          "step": 1,
+          "caption": "加密卷创建完成，状态 Available",
+          "image": "cases/101664/screenshots/步骤01-加密卷创建完成.png"
+        },
+        {
+          "step": 2,
+          "caption": "快照创建完成",
+          "image": "cases/101664/screenshots/步骤02-快照创建完成.png"
+        }
+      ]
+    },
+    {
+      "case_id": "101684",
+      "title": "第二套 ESS 云盘类型迁移",
+      "status": "阻塞",
+      "disposition": "BLOCKED",
+      "executor": "tester@example.invalid",
+      "defect": "DEMO-123",
+      "notes": "跨类型迁移持续停留在 retyping, 复测阻塞。",
+      "sources": ["external"],
+      "steps": []
+    }
+  ],
+  "withheld_cases": []
+}

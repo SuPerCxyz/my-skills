@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterable
 from datetime import datetime
 import re
 from pathlib import Path
@@ -27,9 +28,76 @@ REQUIRED_RESULT_FIELDS = (
     "diagnostic_status",
     "log_requirement",
 )
-PLACEHOLDERS = {"", "-", "--", "n/a", "na", "none", "null", "tbd", "unknown", "未命名"}
+PLACEHOLDERS = {"", "-", "--", "n/a", "na", "none", "null", "tbd", "todo", "unknown", "无", "略", "未命名"}
 SCENARIO_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9+_.:/-]{0,79}")
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+
+DISPOSITION_LABELS = {
+    "EXECUTED_PASS": "成功",
+    "EXECUTED_FAIL": "失败",
+    "BLOCKED": "阻塞",
+    "SKIPPED": "跳过",
+    "CASE_ISSUE": "用例问题",
+    "NOT_EXECUTED": "未执行",
+}
+EXECUTED_DISPOSITIONS = {"EXECUTED_PASS": "PASS", "EXECUTED_FAIL": "FAIL"}
+
+
+def disposition_error(
+    disposition: Any, notes: Any, defect: Any, functional_status: str | None = None,
+    checks: Iterable[dict[str, Any]] = (),
+) -> str | None:
+    if not isinstance(disposition, str) or disposition not in DISPOSITION_LABELS:
+        return "invalid execution disposition"
+    if not isinstance(notes, str) or not isinstance(defect, str):
+        return "notes and defect must be strings"
+    if disposition in EXECUTED_DISPOSITIONS:
+        expected = EXECUTED_DISPOSITIONS[disposition]
+        if functional_status is not None and functional_status != expected:
+            return f"{disposition} requires functional {expected}"
+        if functional_status is not None and disposition == "EXECUTED_FAIL" and not any(
+            check.get("required") and check.get("check_type") == "functional"
+            and check.get("status") == "FAIL" for check in checks
+        ):
+            return "EXECUTED_FAIL requires a failed required functional check"
+    elif all(value.strip().casefold() in PLACEHOLDERS for value in (notes, defect)):
+        return f"{disposition} requires notes or defect with a specific basis"
+    return None
+
+
+def disposition_of(case: dict[str, Any]) -> str:
+    disposition = case.get("execution_disposition")
+    if isinstance(disposition, str) and disposition in DISPOSITION_LABELS:
+        return disposition
+    return "EXECUTED_PASS" if case.get("functional_status") == "PASS" else "EXECUTED_FAIL"
+
+
+def execution_result_label(case: dict[str, Any]) -> str:
+    return DISPOSITION_LABELS[disposition_of(case)]
+
+
+def partial_case(
+    definition: dict[str, Any], state: dict[str, Any], abort_reason: str = ""
+) -> dict[str, Any]:
+    return {
+        **{
+            key: definition[key] for key in (
+                "scenario_key", "title", "requirement_summary", "objective", "log_requirement",
+            )
+        },
+        "case_id": definition["id"],
+        "functional_status": "",
+        "execution_disposition": "NOT_EXECUTED",
+        "timing_status": "INVALID",
+        "evidence_status": "MISSING",
+        "cleanup_status": "PENDING",
+        "diagnostic_status": "BLOCKED",
+        "checks": [],
+        "logs": [],
+        "partial_status": state.get("status", "NOT_RUN"),
+        "partial_phase": state.get("phase", "NOT_STARTED"),
+        "partial_reason": abort_reason or "V3 用例尚未完成",
+    }
 
 
 class Findings:
@@ -90,10 +158,11 @@ def validate_case_markdown(
     headings = re.findall(r"^### (.+)$", text, flags=re.MULTILINE)
     if tuple(headings) != H3:
         findings.error(f"{case_id}: H3 fields or order do not match contract")
-    expected = "成功" if case["functional_status"] == "PASS" else "失败"
+    expected = execution_result_label(case)
     section = text.split("### 执行结果", 1)[-1].split("### 测试目标", 1)[0]
-    if expected not in section:
-        findings.error(f"{case_id}: execution result disagrees with functional_status")
+    first_line = next((line.strip() for line in section.splitlines() if line.strip()), "")
+    if first_line != expected:
+        findings.error(f"{case_id}: execution result disagrees with disposition")
     target = text.split("### 测试目标", 1)[-1].split("### 测试步骤", 1)[0]
     if f"测试需求: {case['requirement_summary']}" not in target:
         findings.error(f"{case_id}: test requirement summary missing from target")
@@ -138,12 +207,18 @@ def validate_run_files(
     run = read_json(run_path, {})
     expected_counts = {
         "success": sum(case["functional_status"] == "PASS" for case in cases),
-        "failure": sum(case["functional_status"] != "PASS" for case in cases),
+        "failure": sum(case["functional_status"] == "FAIL" for case in cases),
     }
     if run.get("total_cases") != len(cases):
         findings.error("run.json total_cases mismatch")
     if run.get("result_counts") != expected_counts:
         findings.error("run.json result_counts mismatch")
+    disposition_counts: dict[str, int] = {}
+    for case in cases:
+        key = disposition_of(case)
+        disposition_counts[key] = disposition_counts.get(key, 0) + 1
+    if "disposition_counts" in run and run["disposition_counts"] != disposition_counts:
+        findings.error("run.json disposition_counts mismatch")
 
 
 def validate_summary_case(
@@ -155,7 +230,7 @@ def validate_summary_case(
 ) -> None:
     case_id = case["case_id"]
     link = f"[查看](#case-{case_anchor(case_id)})"
-    expected = "成功" if case["functional_status"] == "PASS" else "失败"
+    expected = execution_result_label(case)
     index_row = (
         f"| {markdown_cell(case_id)} | {markdown_cell(case['title'])} | "
         f"{markdown_cell(case['requirement_summary'])} | {expected} | {link} |"
@@ -178,7 +253,7 @@ def validate_results_csv(
         findings.error("results.csv case set does not match result records")
     for case in cases:
         case_id = case["case_id"]
-        expected = "成功" if case["functional_status"] == "PASS" else "失败"
+        expected = execution_result_label(case)
         row = rows.get(case_id, {})
         if row.get("execution_result") != expected:
             findings.error(f"{case_id}: results.csv result mismatch")

@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from _events import EventError, load_events, project_state
 from _harness import (
     atomic_json,
     atomic_text,
@@ -21,9 +22,11 @@ from _harness import (
     redact,
     safe_component,
 )
-from _validation import case_text_errors
+from _validation import case_text_errors, disposition_of, execution_result_label, partial_case
+
+
 def execution_result(case: dict[str, Any]) -> str:
-    return "成功" if case.get("functional_status") == "PASS" else "失败"
+    return execution_result_label(case)
 
 
 def result_note(case: dict[str, Any]) -> str:
@@ -31,7 +34,12 @@ def result_note(case: dict[str, Any]) -> str:
     evidence = case.get("evidence_status")
     notes += ["关键日志未完整保存"] if evidence in {"PARTIAL", "MISSING", "INVALID"} else []
     if case.get("partial_status"):
-        notes.append(f"任务状态为 {case['partial_status']}")
+        notes.append(
+            f"任务状态为 {case['partial_status']}, 阶段 {case['partial_phase']}, "
+            f"{redact(case['partial_reason'])}"
+        )
+    else:
+        notes.extend(redact(case[key]) for key in ("notes", "defect") if case.get(key))
     return f"\n\n说明: {'; '.join(notes)}。" if notes else ""
 
 
@@ -62,7 +70,8 @@ def render_steps(root: Path, case_id: str, case: dict[str, Any]) -> list[str]:
                 record.get("result", ""),
             ])
     if not rows:
-        rows = [["-", "-", "-", "未记录", "-", "-", "-", "-", "失败"]]
+        status = "未执行" if case.get("partial_status") else "失败"
+        rows = [["-", "-", "-", "未记录", "-", "-", "-", "-", status]]
     return table(
         [
             "Step", "Attempt", "Command ID", "详细操作或命令", "Start local",
@@ -84,7 +93,8 @@ def render_checks(case: dict[str, Any]) -> list[str]:
         for item in case.get("checks", [])
     ]
     if not rows:
-        rows = [["功能结果", "符合用例预期", "未记录", "失败", "无"]]
+        status = "未确认" if case.get("partial_status") else "失败"
+        rows = [["功能结果", "符合用例预期", "未记录", status, "无"]]
     return table(["检查项", "Expected", "Actual", "结果", "Evidence"], rows)
 
 
@@ -210,35 +220,19 @@ def load_cases(
     root: Path, contract: dict[str, Any], allow_partial: bool
 ) -> list[dict[str, Any]]:
     cases = []
-    state = read_json(root / "run-state.json", {})
+    state = (
+        project_state(contract, load_events(root / "events.jsonl"))
+        if contract.get("schema_version") == 3 else read_json(root / "run-state.json", {})
+    )
     definitions = {item["id"]: item for item in contract["cases"]}
     for case_id in contract["case_order"]:
         path = root / "cases" / case_id / "result.json"
         case = read_json(path)
-        if not case:
+        case_state = state.get("cases", {}).get(case_id, {})
+        if not case or (case_state and case_state.get("phase") != "COMPLETE"):
             if not allow_partial:
-                raise ValueError(f"{case_id}: result.json missing")
-            definition = definitions[case_id]
-            case_state = state.get("cases", {}).get(case_id, {})
-            phase = case_state.get("phase", "NOT_STARTED")
-            case = {
-                "case_id": case_id,
-                "scenario_key": definition["scenario_key"],
-                "title": definition["title"],
-                "requirement_summary": definition["requirement_summary"],
-                "objective": definition["objective"],
-                "functional_status": "FAIL",
-                "timing_status": "INVALID",
-                "evidence_status": "MISSING",
-                "cleanup_status": "PENDING",
-                "diagnostic_status": "BLOCKED",
-                "log_requirement": definition["log_requirement"],
-                "checks": [],
-                "logs": [],
-                "partial_status": case_state.get(
-                    "status", "NOT_RUN" if phase == "NOT_STARTED" else "RUN_ABORTED"
-                ),
-            }
+                raise ValueError(f"{case_id}: case not complete or result.json missing")
+            case = partial_case(definitions[case_id], case_state, state.get("abort_reason", ""))
         definition = definitions[case_id]
         case["contract_actions"] = definition["actions"]
         case["action_statuses"] = state.get("cases", {}).get(case_id, {}).get(
@@ -291,7 +285,7 @@ def main() -> int:
     contract = read_json(root / "execution-contract.json")
     try:
         cases = load_cases(root, contract, args.allow_partial)
-    except (KeyError, ValueError) as error:
+    except (EventError, KeyError, ValueError) as error:
         print(f"render-report error: {error}", file=sys.stderr)
         return 2
     if not contract or not cases:
@@ -329,8 +323,12 @@ def main() -> int:
             "timezone": contract["timezone"],
             "total_cases": len(cases),
             "result_counts": {
-                "success": sum(execution_result(case) == "成功" for case in cases),
-                "failure": sum(execution_result(case) == "失败" for case in cases),
+                "success": sum(case.get("functional_status") == "PASS" for case in cases),
+                "failure": sum(case.get("functional_status") == "FAIL" for case in cases),
+            },
+            "disposition_counts": {
+                key: sum(disposition_of(case) == key for case in cases)
+                for key in sorted({disposition_of(case) for case in cases})
             },
             "summary_path": "summary.md",
             "results_csv_path": "results.csv",

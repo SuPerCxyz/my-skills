@@ -49,7 +49,7 @@ def load_run(root: Path) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str
         raise ValueError("execution-contract.json not found; run compile-plan.py first")
     events = load_events(root / "events.jsonl")
     if contract.get("schema_version") == 3:
-        sync_event_views(root)
+        sync_event_views(root, contract["case_order"])
     errors = verify_phase_events(contract, events)
     if errors:
         raise ValueError("; ".join(errors))
@@ -287,7 +287,7 @@ def skip_action(args: argparse.Namespace) -> None:
                 root, contract["timezone"], "RESOURCE_UPDATED",
                 case_id, action_id, updated,
             )
-        sync_event_views(root)
+        sync_event_views(root, contract["case_order"])
     write_projection(root, contract)
 
 

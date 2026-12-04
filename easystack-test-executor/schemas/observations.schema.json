@@ -4,6 +4,18 @@
   "type": "object",
   "required": ["checks"],
   "properties": {
+    "execution_disposition": {
+      "enum": [
+        "EXECUTED_PASS",
+        "EXECUTED_FAIL",
+        "BLOCKED",
+        "SKIPPED",
+        "CASE_ISSUE",
+        "NOT_EXECUTED"
+      ]
+    },
+    "notes": {"type": "string"},
+    "defect": {"type": "string"},
     "checks": {
       "type": "array",
       "items": {

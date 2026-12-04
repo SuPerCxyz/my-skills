@@ -45,6 +45,7 @@ skill 的前置条件或阻塞当前功能测试。
 6. Action 必须通过 `python3 scripts/run-action.py`; 禁止 V3 使用 `python3 scripts/record-command.py` 或手填 PASS/FAIL。
 7. 按 contract 收集 worker logs、资源和 evidence, 再派生 immutable verdict。
 8. verdict 后执行 cleanup, 生成 final result、报告并运行 `python3 scripts/validate-run.py`。
+9. 需要对外发布时, 先导出 publish manifest、跑 lint 和本地/外部对账, 再执行上传。
 
 ## Core Execution Rules 核心执行规则
 
@@ -72,6 +73,9 @@ Autocompact、模型切换或中断后, 只读取 `<RESULT_ROOT>/resume.md`, 再
 | V3 状态机和恢复 | [execution-lifecycle.md](references/execution-lifecycle.md), [resumable-execution.md](references/resumable-execution.md) |
 | Worker logs 和证据 | [log-evidence.md](references/log-evidence.md) |
 | 结果语义、独立记录的截图排版和严格 Markdown | [reporting.md](references/reporting.md), [report-format.md](references/report-format.md) |
+| 六态结论、发布清单和上传文案 | [publish-format.md](references/publish-format.md), [publish-manifest.schema.json](schemas/publish-manifest.schema.json), [publish-manifest.example.json](examples/publish-manifest.example.json) |
+| 外部执行证据导入 | [external-evidence-import.md](references/external-evidence-import.md) |
+| MeterSphere 计划执行回填 | [adapters/metersphere.md](references/adapters/metersphere.md), [publish_metersphere.py](scripts/publish_metersphere.py) |
 | V3 plan、profile 和报告示例 | [test-case.example.yaml](examples/test-case.example.yaml), [environment-profile.example.yaml](examples/environment-profile.example.yaml), [result-template.md](examples/result-template.md) |
 | Model eval 定义和重复运行校验 | [evals/README.md](evals/README.md), [validate-evals.py](scripts/validate-evals.py) |
 
@@ -85,7 +89,16 @@ Autocompact、模型切换或中断后, 只读取 `<RESULT_ROOT>/resume.md`, 再
 4. Required logs 有严格 correlation 和 artifact hash; optional/none 有明确状态。
 5. verdict、cleanup、remaining resources 和 final result 已对账。
 6. Markdown 索引、中文标题、简短测试需求和 H2 anchor 一致。
-7. `执行结果` 只映射 Functional status; timing/evidence/cleanup 仅作为说明。
+7. `执行结果` 由 `execution_disposition` 决定; 未提供时回退 Functional status。
+   timing/evidence/cleanup 仅作为说明。
+8. 需要发布时, lint 通过并对账, 获得明确写入授权, 发布后核验计划归属、评论正文和图片。
+
+## Result Publishing 结果交付
+
+已完成 V3 结果和 [外部执行证据](references/external-evidence-import.md) 都可以生成发布清单。
+按 [MeterSphere 发布流程](references/adapters/metersphere.md#8-发布操作) 执行目标确认、导出、
+lint、状态对账、dry-run、获授权写入及核验。状态对账供用户确认。评论替换要求同一计划用例、
+账号和发布标记, 新记录核验后再处理旧记录。
 
 ## Execution Feedback 执行反馈
 
